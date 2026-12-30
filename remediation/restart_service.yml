@@ -1,0 +1,29 @@
+---
+- name: Request a rolling restart of the workload in this namespace
+  hosts: control
+  gather_facts: false
+  vars:
+    credentials: /var/run/secrets/kubernetes.io/serviceaccount
+    workload_namespace: "{{ lookup('file', credentials ~ '/namespace') }}"
+  tasks:
+    - name: Patch the workload pod template with a restart timestamp
+      ansible.builtin.uri:
+        url: "https://kubernetes.default.svc/apis/apps/v1/namespaces/{{ workload_namespace }}/deployments/workload"
+        method: PATCH
+        ca_path: "{{ credentials }}/ca.crt"
+        body_format: json
+        body:
+          spec:
+            template:
+              metadata:
+                annotations:
+                  kubectl.kubernetes.io/restartedAt: "{{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }}"
+        headers:
+          Content-Type: application/merge-patch+json
+          Authorization: "Bearer {{ lookup('file', credentials ~ '/token') }}"
+        follow_redirects: none
+        use_proxy: false
+        timeout: 8
+        status_code: 200
+      changed_when: true
+      no_log: true

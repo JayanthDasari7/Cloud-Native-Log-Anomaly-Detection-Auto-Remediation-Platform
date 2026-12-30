@@ -1,0 +1,41 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+kubeconfig*
+*.kubeconfig
+.aws/
+.kube/
+.vault_pass*
+*.retry
+
+# Terraform state, saved plans and private inputs
+**/.terraform/
+*.tfstate*
+*.tfvars
+*.tfvars.json
+*.tfplan
+tfplan
+crash*.log
+
+# Python tools and runtime data
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage*
+htmlcov/
+*.sqlite*
+*.db
+*.db-*
+*.log
+data/
+.DS_Store
+
+# Workspace and generated agent state
+.github/modernize/.runtime/
+.vscode/*.code-workspace

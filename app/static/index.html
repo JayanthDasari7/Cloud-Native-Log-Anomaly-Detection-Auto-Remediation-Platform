@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Workload console · Cloudline</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <script defer src="/static/console.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <strong
+          ><svg
+            width="32"
+            height="32"
+            viewBox="0 0 32 32"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path d="M2 10 16 2l14 8-14 8z" fill="#4554ec" />
+            <path
+              d="m3 16 13 7 13-7M3 22l13 7 13-7"
+              stroke="#4554ec"
+              stroke-width="3"
+              stroke-linejoin="round"
+            /></svg
+          >Cloudline</strong
+        >
+        <a href="/docs"
+          >API docs
+          <svg
+            width="11"
+            height="11"
+            viewBox="0 0 12 12"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M2 10 10 2M2 2h8v8"
+              stroke="currentColor"
+              stroke-width="1.5"
+            /></svg></a
+        ><a href="/metrics"
+          >Metrics
+          <svg
+            width="11"
+            height="11"
+            viewBox="0 0 12 12"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M2 10 10 2M2 2h8v8"
+              stroke="currentColor"
+              stroke-width="1.5"
+            /></svg
+        ></a>
+      </nav>
+    </header>
+    <main>
+      <div class="title">
+        <h1>Workload console</h1>
+        <span id="health" class="pill">Connecting</span>
+      </div>
+      <div class="columns">
+        <section class="performance">
+          <div class="row">
+            <h2>Request latency</h2>
+            <span class="muted" id="scope">GET /work</span>
+          </div>
+          <div class="stats">
+            <div>Latest<strong id="latest">—</strong></div>
+            <div>95th percentile<strong id="p95">—</strong></div>
+            <div>5xx rate<strong id="errors">—</strong></div>
+          </div>
+          <div
+            id="chart"
+            role="img"
+            aria-label="Latency of recent requests"
+          ></div>
+        </section>
+        <section>
+          <h2>Fault injection</h2>
+          <form id="controls">
+            <label for="kind">Simulation</label>
+            <select id="kind">
+              <option value="error">HTTP 500 error</option>
+              <option value="latency">Latency +1.5 s</option>
+              <option value="cpu">CPU load</option>
+            </select>
+            <label id="field" for="duration">Duration in seconds</label>
+            <input
+              id="duration"
+              type="number"
+              min="1"
+              max="300"
+              value="60"
+              required
+            />
+            <label id="authLabel" for="token">Fault token</label>
+            <input
+              required
+              id="token"
+              type="password"
+              autocomplete="off"
+              placeholder="Paste FAULT_TOKEN"
+            />
+            <button id="action" disabled>Start simulation</button>
+          </form>
+          <div role="status" id="feedback"></div>
+        </section>
+      </div>
+      <section class="history">
+        <div class="row">
+          <h2>Recent requests</h2>
+          <button id="run">Run request →</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Endpoint</th>
+              <th>Status</th>
+              <th>Latency</th>
+              <th>Simulation</th>
+            </tr>
+          </thead>
+          <tbody id="requests"></tbody>
+        </table>
+      </section>
+    </main>
+  </body>
+</html>

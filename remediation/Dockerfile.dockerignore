@@ -1,0 +1,10 @@
+**
+!remediation/
+!remediation/*.py
+!remediation/*.yml
+!remediation/inventory.ini
+!remediation/requirements.txt
+!dashboard/
+!dashboard/index.html
+!dashboard/static/
+!dashboard/static/*

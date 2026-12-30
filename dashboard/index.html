@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Service overview · Cloudline</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+    <script defer src="/static/dashboard.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <strong class="brand"
+          ><svg
+            width="32"
+            height="32"
+            viewBox="0 0 32 32"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path d="M2 10 16 2l14 8-14 8z" fill="#4554ec" />
+            <path
+              d="m3 16 13 7 13-7M3 22l13 7 13-7"
+              stroke="#4554ec"
+              stroke-width="3"
+              stroke-linejoin="round"
+            /></svg
+          >Cloudline</strong
+        >
+        <div class="tabs">
+          <a href="#overview" id="summaryLink">Overview</a
+          ><a href="#incidents" id="historyLink">Incidents</a>
+        </div>
+        <div class="external">
+          <a id="grafana" target="_blank" rel="noopener"
+            >Grafana <i data-icon="external"></i></a
+          ><a id="workload" target="_blank" rel="noopener"
+            >Workload console <i data-icon="external"></i
+          ></a>
+        </div>
+      </nav>
+    </header>
+    <main>
+      <section id="overview">
+        <div class="row heading">
+          <div class="title">
+            <h1>Service overview</h1>
+            <span class="badge neutral" id="health" role="status"
+              >Connecting</span
+            >
+          </div>
+          <div class="tools">
+            <span id="updated" class="subtle"></span>
+            <label class="range"
+              ><i data-icon="clock"></i
+              ><select id="range" aria-label="Chart time range">
+                <option value="300">Last 5 minutes</option>
+                <option selected value="900">Last 15 minutes</option>
+                <option value="1800">Last 30 minutes</option>
+                <option value="3600">Last hour</option>
+              </select></label
+            >
+          </div>
+        </div>
+        <div id="warning" role="status" hidden></div>
+        <div class="metrics" id="metrics"></div>
+        <div class="panels">
+          <article id="plotPanel">
+            <div class="row">
+              <h2 id="chartTitle">Service metrics</h2>
+              <div class="legend">
+                <span class="dash"></span><span id="threshold">Threshold</span>
+              </div>
+            </div>
+            <div
+              id="chart"
+              role="img"
+              aria-label="Selected metric over time"
+            ></div>
+            <div class="row caption">
+              <span id="signalInfo"></span><span id="baseline"></span>
+            </div>
+          </article>
+          <article class="recovery">
+            <div class="row">
+              <h2>Recovery</h2>
+              <i data-icon="pulse"></i>
+            </div>
+            <div class="mttr">
+              <span class="subtle">Mean time to recovery</span
+              ><strong id="mttr">—</strong>
+            </div>
+            <div class="counts">
+              <div>
+                <span class="subtle">Open</span><strong id="open">—</strong>
+              </div>
+              <div>
+                <span class="subtle">Resolved</span
+                ><strong id="resolved">—</strong>
+              </div>
+            </div>
+            <div class="rule"></div>
+            <div class="row">
+              <span>Auto-remediation</span><b id="auto">—</b>
+            </div>
+            <div class="row"><span>Log source</span><b id="source">—</b></div>
+          </article>
+        </div>
+      </section>
+      <section id="incidents">
+        <div class="row historyTop">
+          <h2 id="historyTitle">Recent incidents</h2>
+          <div class="tools">
+            <select id="filter" aria-label="Filter incidents by status">
+              <option value="all">All statuses</option>
+              <option value="open">Open</option>
+              <option value="resolved">Resolved</option>
+            </select>
+            <a href="#incidents" id="viewAll"
+              >View all <i data-icon="arrow"></i
+            ></a>
+          </div>
+        </div>
+        <div id="list"></div>
+        <div class="row foot" id="pagination" hidden>
+          <button id="back">Previous</button><span id="page"></span
+          ><button id="next">Next</button>
+        </div>
+      </section>
+      <footer>
+        <span>Cloudline · FastAPI workload</span
+        ><span>Times shown in your local time zone</span>
+      </footer>
+    </main>
+    <dialog id="detail" aria-labelledby="incidentTitle">
+      <div class="row">
+        <span id="incidentNumber" class="subtle"></span
+        ><button id="close" aria-label="Close incident details">
+          <i data-icon="x"></i>
+        </button>
+      </div>
+      <div id="detailBody"></div>
+    </dialog>
+  </body>
+</html>

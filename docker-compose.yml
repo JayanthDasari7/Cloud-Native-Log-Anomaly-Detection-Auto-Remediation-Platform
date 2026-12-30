@@ -1,0 +1,182 @@
+x-service: &service
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  logging:
+    driver: json-file
+    options:
+      max-size: "5m"
+      max-file: "2"
+
+services:
+  app:
+    <<: *service
+    build: ./app
+    image: cloud-log-workload:local
+    read_only: true
+    cpus: 1.0
+    mem_limit: 256m
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////var/lib/app/app.db}
+      ENABLE_FAULTS: ${ENABLE_FAULTS:-false}
+      FAULT_TTL_SECONDS: ${FAULT_TTL_SECONDS:-180}
+      FAULT_TOKEN: ${FAULT_TOKEN:?Run python3 init_env.py}
+      RECOVERY_TOKEN: ${RECOVERY_TOKEN:?Run python3 init_env.py}
+      CPU_CORES: "1"
+      MEMORY_MIB: "256"
+    volumes:
+      - app-data:/var/lib/app
+      - app-logs:/var/log/app
+    ports:
+      - "127.0.0.1:${APP_PORT:-8100}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  probe:
+    <<: *service
+    image: cloud-log-workload:local
+    pull_policy: never
+    read_only: true
+    depends_on:
+      app:
+        condition: service_healthy
+    command: ["python", "-m", "app.probe"]
+    environment:
+      NO_PROXY: "app,localhost,127.0.0.1"
+      no_proxy: "app,localhost,127.0.0.1"
+      APP_URL: ${APP_URL:-http://app:8000}
+      PROBE_INTERVAL_SECONDS: ${PROBE_INTERVAL_SECONDS:-2}
+
+  prometheus:
+    <<: *service
+    image: prom/prometheus:v3.5.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=24h
+      - --storage.tsdb.retention.size=512MB
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prom-data:/prometheus
+
+  loki:
+    <<: *service
+    image: grafana/loki:3.6.5
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ./monitoring/loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+
+  promtail:
+    <<: *service
+    image: grafana/promtail:3.5.12
+    user: "10001:10001"
+    depends_on: [app, loki]
+    command: ["-config.file=/etc/promtail/config.yml"]
+    volumes:
+      - ./monitoring/promtail/promtail.yml:/etc/promtail/config.yml:ro
+      - app-logs:/var/log/app:ro
+      - positions:/tmp
+
+  grafana:
+    <<: *service
+    image: grafana/grafana:12.3.3
+    depends_on: [prometheus, loki]
+    environment:
+      NO_PROXY: "prometheus,loki,localhost,127.0.0.1"
+      no_proxy: "prometheus,loki,localhost,127.0.0.1"
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Run python3 init_env.py}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_PLUGINS_PUBLIC_KEY_RETRIEVAL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/application.json
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+
+  engine:
+    <<: *service
+    build: ./engine
+    read_only: true
+    depends_on:
+      control:
+        condition: service_healthy
+      prometheus:
+        condition: service_started
+      loki:
+        condition: service_started
+    environment:
+      NO_PROXY: "app,control,loki,prometheus,localhost,127.0.0.1"
+      no_proxy: "app,control,loki,prometheus,localhost,127.0.0.1"
+      APP_URL: ${APP_URL:-http://app:8000}
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-http://prometheus:9090}
+      LOKI_URL: ${LOKI_URL:-http://loki:3100}
+      CONTROL_URL: ${CONTROL_URL:-http://control:8000}
+      CONTROL_TOKEN: ${CONTROL_TOKEN:?Run python3 init_env.py}
+      POLL_INTERVAL_SECONDS: ${POLL_INTERVAL_SECONDS:-5}
+      WINDOW_SECONDS: ${WINDOW_SECONDS:-30}
+      MIN_REQUESTS: ${MIN_REQUESTS:-8}
+      ERROR_RATE_THRESHOLD: ${ERROR_RATE_THRESHOLD:-0.20}
+      LATENCY_P95_SECONDS: ${LATENCY_P95_SECONDS:-1}
+      CPU_THRESHOLD: ${CPU_THRESHOLD:-0.85}
+      MEMORY_THRESHOLD: ${MEMORY_THRESHOLD:-0.85}
+      BASELINE_SAMPLES: ${BASELINE_SAMPLES:-60}
+      Z_SCORE_THRESHOLD: ${Z_SCORE_THRESHOLD:-3.0}
+      CONFIRM_POLLS: ${CONFIRM_POLLS:-3}
+      RECOVERY_POLLS: ${RECOVERY_POLLS:-3}
+      ALERT_BACKEND: ${ALERT_BACKEND:-console}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      SNS_TOPIC_ARN: ${SNS_TOPIC_ARN:-}
+      AWS_REGION: ${AWS_REGION:-ap-south-1}
+
+  control:
+    <<: *service
+    build:
+      context: .
+      dockerfile: remediation/Dockerfile
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=64m
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-3000}:8000"
+    environment:
+      NO_PROXY: "app,localhost,127.0.0.1"
+      no_proxy: "app,localhost,127.0.0.1"
+      APP_URL: ${APP_URL:-http://app:8000}
+      APP_PORT: ${APP_PORT:-8100}
+      GRAFANA_PORT: ${GRAFANA_PORT:-3001}
+      INCIDENT_DATABASE_URL: ${INCIDENT_DATABASE_URL:-sqlite:////var/lib/control/incidents.db}
+      CONTROL_TOKEN: ${CONTROL_TOKEN:?Run python3 init_env.py}
+      RECOVERY_TOKEN: ${RECOVERY_TOKEN:?Run python3 init_env.py}
+      AUTO_REMEDIATE: ${AUTO_REMEDIATE:-true}
+      REMEDIATION_MODE: ${REMEDIATION_MODE:-local}
+      COOLDOWN_SECONDS: ${COOLDOWN_SECONDS:-120}
+    volumes:
+      - incidents:/var/lib/control
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 6
+
+volumes:
+  incidents:
+  app-data:
+  app-logs:
+  prom-data:
+  loki-data:
+  positions:
+  grafana-data:

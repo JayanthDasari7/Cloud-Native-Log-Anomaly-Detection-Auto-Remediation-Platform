@@ -1,0 +1,21 @@
+---
+- name: Clear one verified demonstration fault
+  hosts: control
+  gather_facts: false
+  tasks:
+    - name: Match the active simulation ID
+      ansible.builtin.assert:
+        that:
+          - fault_id is match('^[0-9a-f]{32}$')
+    - name: Reset the matching workload fault
+      ansible.builtin.uri:
+        url: "{{ lookup('env', 'APP_URL') }}/reset/{{ fault_id }}"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ lookup('env', 'RECOVERY_TOKEN') }}"
+        use_proxy: false
+        follow_redirects: none
+        timeout: 5
+        status_code: 200
+      changed_when: true
+      no_log: true
