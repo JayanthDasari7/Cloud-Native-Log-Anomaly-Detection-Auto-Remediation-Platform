@@ -1,0 +1,5 @@
+python3 init_env.py
+docker compose build app engine control
+docker compose up -d
+
+cat .env  <!-- use this to paste the fault code -->
